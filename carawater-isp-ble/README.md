@@ -47,7 +47,7 @@ Byte 0–8 wie oben, danach Nullen bis Byte 58, Byte 59 = Summe aller vorherigen
 | 10–11 | Wasserdruck × 100 (bar), Little Endian | 326 → 184 |
 | 14 | Durchfluss × 10 (l/min) | 0 → 39 |
 | 16–17 | Liter heute | 0 → 5 |
-| 18 | Temperatur °C (steigt beim Pumpen – eher Pumpe als Wasser) | 22 → 28 |
+| 18 | Temperatur °C (steigt beim Pumpen – eher Pumpe als Wasser). Im Stillstand steht hier 0x88 (= 136), kein Messwert – Werte über ~80 verwerfen | 22 → 28 |
 | 101–102, 119–120 | zwei Mengenzähler × 10 (l) – Tages- bzw. Gesamtdurchfluss der App | 0 → 50 |
 | 12, 19, 121, 127 | konstant (210, 5, 20, 20) – vermutlich Einstellwerte bzw. Status, offen | |
 | 149 | Prüfsumme | |
