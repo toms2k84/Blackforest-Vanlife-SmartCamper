@@ -63,6 +63,25 @@ Prüfen: `ip route get 192.168.1.254 from <HA-IP> iif br-lan` muss über den Pi 
   ```
   → `http://<Pi-IP>:8254/DCIM/Movie/` (Achtung: Die Dateiliste enthält Löschen-Links `?del=1`).
 
+### 5. WLAN-Wächter (wichtig)
+
+`autoconnect-retries 0` reicht in der Praxis nicht: Reißt die Verbindung ab (z. B. während der Fahrt) und scheitert der nächste Versuch mit „ssid-not-found“, versucht NetworkManager es teils stundenlang nicht mehr, obwohl die Dashcam läuft. Abhilfe: ein Timer, der alle 2 min prüft und neu verbindet.
+
+`/usr/local/bin/viofo-wlan-check.sh`:
+```sh
+#!/bin/sh
+nmcli -t -f DEVICE,STATE dev | grep -q "^wlan0:connected" && exit 0
+nmcli dev wifi rescan ifname wlan0 >/dev/null 2>&1
+sleep 5
+if nmcli -t -f SSID dev wifi list ifname wlan0 | grep -qx "VIOFO_A329T_xxxx"; then
+  logger -t viofo-wlan "wlan0 getrennt, Hotspot sichtbar - verbinde"
+  nmcli --wait 40 con up viofo >/dev/null 2>&1 && logger -t viofo-wlan "verbunden" || logger -t viofo-wlan "Verbinden fehlgeschlagen"
+fi
+```
+Dazu `viofo-wlan-check.service` (`Type=oneshot`, `ExecStart=` auf das Skript) und `viofo-wlan-check.timer` (`OnBootSec=2min`, `OnUnitActiveSec=2min`), dann `sudo systemctl enable --now viofo-wlan-check.timer`. Log: `journalctl -t viofo-wlan`.
+
+Hinweis: Direkt nach dem Verbinden antwortet der RTSP-Stream der Dashcam einige Sekunden lang mit 404 („Stream Not Found“); einfach kurz warten.
+
 ---
 
 <a name="english"></a>
@@ -80,3 +99,4 @@ The dashcam stays in hotspot mode. A Raspberry Pi (ours is the **Pekaway VAN PI*
 2. **Forwarding on the Pi:** enable `ip_forward`, install `iptables`, and a oneshot systemd service with the MASQUERADE and FORWARD rules shown above.
 3. **Router route – dashcam only:** static route **`192.168.1.254/32` via the Pi's LAN IP**. ⚠️ If Tailscale on the router accepts a foreign `192.168.1.0/24` (table 52, rule 5270 wins over the main table), add the priority-5200 rule shown above. Never redirect the whole /24.
 4. **Home Assistant:** Generic Camera / WebRTC card `rtsp://192.168.1.254`; recordings via a DNAT on the Pi (`<Pi-IP>:8254` → `192.168.1.254:80`), which also works over Tailscale. Note: the file list contains delete links (`?del=1`).
+5. **Wi-Fi watchdog (important):** `autoconnect-retries 0` is not enough in practice. If the link drops (e.g. while driving) and the next attempt fails with "ssid-not-found", NetworkManager may not retry for hours although the dashcam is running. Fix: a systemd timer every 2 min running the script shown above (rescan, and `nmcli con up viofo` if the hotspot is visible). Right after connecting, the dashcam's RTSP stream answers 404 ("Stream Not Found") for a few seconds; just wait.
